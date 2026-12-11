@@ -6,7 +6,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbwvYeDb8KyJid5pxPqEn1S-
 // ==========================================
 // ⚙️ 系統設定（V2.20）
 // ==========================================
-const APP_VERSION = "V2.27";
+const APP_VERSION = "V2.28";
 const RATIO_TOLERANCE = 0.015; // V2.21：版面比例與實際圖片差超過 1.5% 就以實際圖片為準
 // 🏷️ V2.22：多品牌 — 每條校稿連結帶 b=品牌代碼，送出時開啟該品牌的 LINE 官方帳號
 //   新增品牌只要在這裡加一行；舊連結（沒有 b=）一律視為小詩琦
@@ -42,7 +42,12 @@ const MERCH_SILK = /蠶絲/;
 const MERCH_SWAP_FRAME = /換照框/;
 const SWAP_FRAME_CROP_MM = 2; // V2.14：換照框＝左右兩框，各自內縮 2mm
 const SILK_CROP_MM = 4; // V2.11：蠶絲膜（含「蠶絲」簡寫）不論尺寸，照原樣顯示，裁切線＝圖檔邊緣往內 4mm
-const A4_CROP_MM = 3;   // V2.20：A4 類裁切線（原 4mm，往外推 1mm）
+const A4_CROP_MM = 3;   // V2.20：A4 類裁切線（原 4mm，往外推 1mm）— 目前只剩 A4 直式使用
+// 📐 V2.28：A4 橫式改成跟 PS 一樣 — 依實際印刷檔量測（2026-11-11 品御優 A4框9267）：
+//   白邊 48mm（照片從 48mm 開始），包邊線（PS 水藍色參考線）在 52.5mm。
+//   → 顯示範圍＝整張照片（只裁掉 48mm 白邊），虛線畫在包邊線上（照片邊往內 4.5mm）
+const A4L_PHOTO_MM = 48;
+const A4L_WRAP_MM = 52.5;
 // 📏 V2.24：相冊裁切線改以 mm 計算（原本用百分比，只有 10 吋剛好約 4mm，8x6 會偏外）
 //   依相冊檔名／案號比對，由上往下先符合者優先；比對前同樣去空白、轉小寫、X→x
 const ALBUM_CROP_DEFAULT_MM = 4;
@@ -66,7 +71,7 @@ const MERCH_TRIM_RULES: { name: string; match: RegExp; orient?: 'portrait' | 'la
   { name: "30框",                     match: /(^|[^\d])30框/,                    trimMm: mmAll(50), cropMm: 4 },
   { name: "55框",                     match: /(^|[^\d])55框/,                    trimMm: mmAll(50), cropMm: 4 },
   { name: "A4框直",                   match: /a4框直|a4直框/,                    trimMm: mmAll(48), cropMm: A4_CROP_MM },
-  { name: "A4框橫",                   match: /a4框橫|a4橫框/,                    trimMm: mmAll(52), cropMm: A4_CROP_MM },
+  { name: "A4框橫（V2.28 同 PS）",     match: /a4框橫|a4橫框/,                    trimMm: mmAll(A4L_PHOTO_MM), cropMm: A4L_WRAP_MM - A4L_PHOTO_MM },
   { name: "4x6（不裁，裁切線內縮 4mm）",  match: /(^|[^\d])4x6(?!\d)/,               trimMm: mmAll(0),  cropMm: 4 },
   // ——— 檔名沒寫直／橫時，依照片方向自動判斷 ———
   { name: "16x24（未標直橫）→ 直",     match: /16x24|51x71/, orient: 'portrait',  trimMm: { top: 40, bottom: 40, left: 42, right: 42 }, cropMm: 10 },
@@ -74,9 +79,10 @@ const MERCH_TRIM_RULES: { name: string; match: RegExp; orient?: 'portrait' | 'la
   // V2.8：只寫「40x60」「40x60框」（標準款）→ 套 40x60橫式 版型
   { name: "40x60（標準款）",          match: /40x60/,                            trimMm: mmAll(50), cropMm: 4 },
   { name: "A4框（未標直橫）→ 直",      match: /a4框/, orient: 'portrait',  trimMm: mmAll(48), cropMm: A4_CROP_MM },
-  { name: "A4框（未標直橫）→ 橫",      match: /a4框/, orient: 'landscape', trimMm: mmAll(52), cropMm: A4_CROP_MM },
+  { name: "A4框（未標直橫）→ 橫（V2.28 同 PS）", match: /a4框/, orient: 'landscape', trimMm: mmAll(A4L_PHOTO_MM), cropMm: A4L_WRAP_MM - A4L_PHOTO_MM },
   // V2.20：A4無框畫 → 包邊維持 48mm，裁切線往外推 1mm（4mm → 3mm）
-  { name: "A4無框畫（裁切線 3mm）",    match: /a4.*無框|無框.*a4/,                trimMm: mmAll(48), cropMm: A4_CROP_MM },
+  { name: "A4無框畫 → 橫（V2.28 同 PS）", match: /a4.*無框|無框.*a4/, orient: 'landscape', trimMm: mmAll(A4L_PHOTO_MM), cropMm: A4L_WRAP_MM - A4L_PHOTO_MM },
+  { name: "A4無框畫 → 直（裁切線 3mm）", match: /a4.*無框|無框.*a4/,                trimMm: mmAll(48), cropMm: A4_CROP_MM },
   // ——— 備援：表外的無框畫／數字框，沿用 48mm＋裁切線 4mm ———
   { name: "其他無框畫／數字框（備援）", match: /無框畫|\d+框|a\d框/,              trimMm: mmAll(48), cropMm: 4 },
 ];
